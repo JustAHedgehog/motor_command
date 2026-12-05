@@ -22,14 +22,14 @@ def generate_optimal_sine_commands(
     total_duration_ms = period_ms * num_cycles
     total_time_s = total_duration_ms / 1000.0
 
-    # 1. 計算硬體步階與段數 (上限 99 段)
+    # 1. 計算硬體步階與段數 (上限 98 段，扣除 Step 0)
     # 假設最短加減速需至少 10ms，故單步最小極限時間為 min_dwell_ms + 10ms
     theoretical_steps = int(total_duration_ms // (min_dwell_ms + 10))
 
-    if theoretical_steps > 99:
-        num_steps = 99
-        actual_step_ms = total_duration_ms / 99.0
-        print(f"⚠️ [硬體限制] 已達上限，段數鎖定為 99 段。")
+    if theoretical_steps > 97:  # 扣除 Step 0與歸零，硬體上限為 98 段
+        num_steps = 97
+        actual_step_ms = total_duration_ms / 97.0
+        print(f"⚠️ [硬體限制] 已達上限，段數鎖定為 97 段。")
     else:
         num_steps = theoretical_steps
         actual_step_ms = total_duration_ms / num_steps
@@ -130,7 +130,7 @@ plt.axhline(bottom_rpm, color='gray', linestyle=':', label=f"Bottom: {bottom_rpm
 plt.scatter([0], [float(commands[0]["target_rpm"])], color='green', s=70, zorder=5, 
             label=f"Step 0 Init: {commands[0]['target_rpm']} RPM")
 
-plt.title(f"Optimal Sine Wave Profile: f = {f_val} Hz (T = {T_val:.1f} s) | {cycles_test} Cycles")
+plt.title(f"DELTA/Optimal Sine Wave Profile: f = {f_val} Hz (T = {T_val:.1f} s) | {cycles_test} Cycles")
 plt.xlabel("Time (s)")
 plt.ylabel("Speed (RPM)")
 plt.grid(True)
