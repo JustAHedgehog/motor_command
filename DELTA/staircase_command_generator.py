@@ -2,36 +2,27 @@ import os
 import csv
 import matplotlib.pyplot as plt
 
+
 def generate_staircase_commands(
-    init_rpm=0,
     max_rpm=750,
     step_rpm=30,
     ramp_ms=200,
-    dwell_ms=500
+    dwell_ms=500,
+    max_active_steps=98
 ):
     if step_rpm <= 0 or max_rpm <= 0:
         raise ValueError("max_rpm 與 step_rpm 必須大於 0")
-    if max_rpm % step_rpm != 0:
-        print(f"⚠️ 提醒：{max_rpm} 無法被 {step_rpm} 整除，最高階將取至最接近的倍數。")
 
-    # 1. 上升段：從 step_rpm 到 max_rpm
+    # 1. 上升段 (30 -> 750) 與下降段 (720 -> 30)，扣除尾端 0 rpm
     up_levels = list(range(step_rpm, max_rpm + 1, step_rpm))
-    # 2. 下降段：從最高階的前一階一路降回 0
     peak_actual = up_levels[-1]
-    down_levels = list(range(peak_actual - step_rpm, -1, -step_rpm))
-    if down_levels[-1] != 0:
-        down_levels.append(0)
+    down_levels = list(range(peak_actual - step_rpm, 0, -step_rpm))
+    
+    # 預留 PATH 99 給 0 rpm 停止，故非零有效指令最多 98 筆
+    active_levels = (up_levels + down_levels)[:max_active_steps]
 
-    all_levels = up_levels + down_levels
-
-    commands = [{
-        "step": 0,
-        "target_rpm": float(init_rpm),
-        "ramp_ms": 0,
-        "dwell_ms": 0
-    }]
-
-    for idx, rpm in enumerate(all_levels, start=1):
+    commands = []
+    for idx, rpm in enumerate(active_levels):
         commands.append({
             "step": idx,
             "target_rpm": float(rpm),
@@ -45,39 +36,42 @@ def generate_staircase_commands(
 # ==========================================
 # 參數設定區
 # ==========================================
-init_rpm = 0
 max_rpm = 750
 step_rpm = 30
 ramp_time_ms = 200
-dwell_time_ms = 500  # 每階停留時間 (ms)，可依測試需求調整
+dwell_time_ms = 500
 
 commands = generate_staircase_commands(
-    init_rpm=init_rpm,
     max_rpm=max_rpm,
     step_rpm=step_rpm,
     ramp_ms=ramp_time_ms,
-    dwell_ms=dwell_time_ms
+    dwell_ms=dwell_time_ms,
+    max_active_steps=98
 )
 
-print(f"✅ 共產生 {len(commands) - 1} 個階梯步階 (含 Step 0 共 {len(commands)} 筆指令)")
+print(f"✅ 共產生 {len(commands)} 筆非零轉速指令 (起點 {commands[0]['target_rpm']} RPM，末點 {commands[-1]['target_rpm']} RPM)")
 
 # ==========================================
-# 波形預覽
+# 波形預覽 (尾端只留單一 0.0 RPM)
 # ==========================================
 t_plot = [0.0]
-rpm_plot = [float(commands[0]["target_rpm"])]
+rpm_plot = [0.0]
 
-for cmd in commands[1:]:
-    # 爬坡段
+for cmd in commands:
     t_plot.append(t_plot[-1] + cmd["ramp_ms"] / 1000.0)
     rpm_plot.append(cmd["target_rpm"])
-    # 停留段
     t_plot.append(t_plot[-1] + cmd["dwell_ms"] / 1000.0)
     rpm_plot.append(cmd["target_rpm"])
 
+# 最後降至 0 RPM（僅 1 個 0.0 點）
+t_plot.append(t_plot[-1] + ramp_time_ms / 1000.0)
+rpm_plot.append(0.0)
+
+print("rpm_plot 尾端確認:", rpm_plot[-4:])
+
 plt.figure(figsize=(12, 5))
 plt.plot(t_plot, rpm_plot, "b.-", label=f"Staircase ({step_rpm} RPM step, Ramp {ramp_time_ms} ms)")
-plt.title(f"Staircase Profile: 0 -> {max_rpm} -> 0 RPM (Step: {step_rpm} RPM)")
+plt.title(f"Staircase Profile: {step_rpm} -> {max_rpm} -> {commands[-1]['target_rpm']} -> 0 RPM")
 plt.xlabel("Time (s)")
 plt.ylabel("Speed (RPM)")
 plt.grid(True)
@@ -86,9 +80,9 @@ plt.tight_layout()
 plt.show()
 
 # ==========================================
-# 匯出 CSV
+# 匯出 CSV (不含 0 rpm)
 # ==========================================
-choice = input("\n❓ 是否要匯出此階梯指令為 CSV？(y/n): ").strip().lower()
+choice = input("\n❓ 是否要匯出此階梯指令為 CSV（不含 0 rpm）？(y/n): ").strip().lower()
 if choice in ["y", "yes"]:
     os.makedirs("DELTA", exist_ok=True)
     csv_path = os.path.join("DELTA", f"motor_staircase_0to{max_rpm}_step{step_rpm}_ramp{ramp_time_ms}ms.csv")
