@@ -26,10 +26,11 @@ def generate_optimal_sine_commands(
     # 假設最短加減速需至少 10ms，故單步最小極限時間為 min_dwell_ms + 10ms
     theoretical_steps = int(total_duration_ms // (min_dwell_ms + 10))
 
-    if theoretical_steps > 97:  # 扣除 Step 0與歸零，硬體上限為 98 段
-        num_steps = 97
-        actual_step_ms = total_duration_ms / 97.0
-        print(f"⚠️ [硬體限制] 已達上限，段數鎖定為 97 段。")
+    MAX_PATH_STEPS = 97  # 硬體上限 (對應 PATH 2 ~ PATH 99，保留最後一格給 0 RPM 停止)
+    if theoretical_steps > MAX_PATH_STEPS:
+        num_steps = MAX_PATH_STEPS
+        actual_step_ms = total_duration_ms / MAX_PATH_STEPS
+        print(f"⚠️ [硬體限制] 已達上限，段數鎖定為 {MAX_PATH_STEPS} 段。")
     else:
         num_steps = theoretical_steps
         actual_step_ms = total_duration_ms / num_steps
@@ -86,8 +87,8 @@ def generate_optimal_sine_commands(
 # ==========================================
 freq_test = 0.1     # 正弦波頻率 (Hz)
 cycles_test = 3     # 欲執行的週期數
-initial_rpm = 200    # 測試修改初始轉速 (此處修改作圖必定連動)
-bottom_rpm = 200    # 正弦波波谷轉速
+initial_rpm = 100    # 測試修改初始轉速 (此處修改作圖必定連動)
+bottom_rpm = 100    # 正弦波波谷轉速
 top_rpm = 720       # 正弦波波峰轉速
 
 # 1. 執行自動最佳化配比指令生成
