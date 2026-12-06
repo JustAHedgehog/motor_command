@@ -4,8 +4,8 @@ import matplotlib.pyplot as plt
 
 
 def generate_range_staircase_commands(
-    initial_rpm=30,
-    max_rpm=720,
+    initial_rpm=300,
+    max_rpm=750,
     step_rpm=30,
     ramp_ms=200,
     dwell_ms=5000,
@@ -45,8 +45,8 @@ def generate_range_staircase_commands(
 # ==========================================
 # 參數設定區（統一使用 dwell_time_ms 作為停留時間）
 # ==========================================
-initial_rpm = 30         # 起始／回返轉速 (RPM)
-max_rpm = 300            # 最高轉速 (RPM)
+initial_rpm = 300        # 起始／回返轉速 (RPM)
+max_rpm = 600            # 最高轉速 (RPM)
 step_rpm = 30            # 步階間隔 (RPM)
 ramp_time_ms = 200       # 一般步階加減速時間 (ms)
 dwell_time_ms = 5000     # 統一停留時間 (ms)
@@ -63,23 +63,26 @@ commands = generate_range_staircase_commands(
 print(f"✅ 區間 [{initial_rpm} -> {max_rpm} -> {initial_rpm}] 共產生 {len(commands)} 筆非零轉速指令（首筆: {commands[0]['target_rpm']} RPM，末筆: {commands[-1]['target_rpm']} RPM）")
 
 # ==========================================
-# 波形預覽（統一使用 dwell_time_ms；initial_rpm > step_rpm 時首尾斜率放大 10 倍）
+# 波形預覽（避免 initial_rpm > step_rpm 時起段與 commands[0] 重複）
 # ==========================================
 edge_ramp_ms = ramp_time_ms * 10 if initial_rpm > step_rpm else ramp_time_ms
 
 t_plot = [0.0]
 rpm_plot = [0.0]
 
-# 僅在 initial_rpm > step_rpm 時，先畫獨立的 0 -> initial_rpm 緩升與停留
 if initial_rpm > step_rpm:
+    # 0 -> initial_rpm（斜率為 10 倍 ramp_time_ms），並停留 dwell_time_ms
     t_plot.append(t_plot[-1] + edge_ramp_ms / 1000.0)
     rpm_plot.append(float(initial_rpm))
 
     t_plot.append(t_plot[-1] + dwell_time_ms / 1000.0)
     rpm_plot.append(float(initial_rpm))
 
-# 依序走完 CSV 各階步階（爬坡 + 停留）
-for cmd in commands:
+    plot_steps = commands[1:]  # 跳過已由起段處理的 initial_rpm，直接接下一階
+else:
+    plot_steps = commands
+
+for cmd in plot_steps:
     t_plot.append(t_plot[-1] + cmd["ramp_ms"] / 1000.0)
     rpm_plot.append(cmd["target_rpm"])
     t_plot.append(t_plot[-1] + cmd["dwell_ms"] / 1000.0)
